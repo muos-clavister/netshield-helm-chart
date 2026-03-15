@@ -1,0 +1,21 @@
+{{- range .Values.sriovNetworks }}
+apiVersion: sriovnetwork.openshift.io/v1
+kind: SriovNetwork
+metadata:
+  name: {{ .name }}
+  namespace: sriov-network-operator
+  finalizers:
+    - clavister/netattdef.finalizers.sriovnetwork.openshift.io
+spec:
+  resourceName: {{ .resourceName }}
+  networkNamespace: {{ $.Values.namespace }}
+  ipam: |
+    {
+      "type": "{{ .ipam.type }}",
+      "subnet": "{{ .ipam.subnet }}",
+      "rangeStart": "{{ .ipam.rangeStart }}",
+      "rangeEnd": "{{ .ipam.rangeEnd }}",
+      "gateway": "{{ .ipam.gateway }}"
+    }
+---
+{{- end }}

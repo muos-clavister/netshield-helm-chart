@@ -1,0 +1,50 @@
+replicaCount: 2
+namespace: netshield-ns
+
+image:
+  repository: ghcr.io/muos-clavister/clavister-cos-stream
+  tag: 4.10.01.17
+  pullPolicy: IfNotPresent
+
+nodeSelector:
+  kubernetes.io/hostname: foursixes
+
+networks:
+  - lan-net
+  - wan-net
+
+sriovNetworks:
+  - name: lan-net
+    resourceName: ens2f0np0
+    ipam:
+      type: host-local
+      subnet: 10.56.217.0/24
+      rangeStart: 10.56.217.175
+      rangeEnd: 10.56.217.200
+      gateway: 10.56.217.1
+  - name: wan-net
+    resourceName: ens2f1np1
+    ipam:
+      type: host-local
+      subnet: 10.56.218.0/24
+      rangeStart: 10.56.218.175
+      rangeEnd: 10.56.218.200
+      gateway: 10.56.218.1
+
+resources:
+  requests:
+    cpu: "1"
+    memory: 1Gi
+    hugepages-1Gi: 1Gi
+    openshift.io/ens2f0np0: 1
+    openshift.io/ens2f1np1: 1
+  limits:
+    cpu: "1"
+    memory: 1Gi
+    hugepages-1Gi: 1Gi
+    openshift.io/ens2f0np0: 1
+    openshift.io/ens2f1np1: 1
+
+volume:
+  storageClass: local-path
+  size: 4Gi

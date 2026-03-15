@@ -1,0 +1,99 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: clavister-netshield
+  namespace: {{ .Values.namespace }}
+  labels:
+    app: clavister
+spec:
+  serviceName: clavister-netshield
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app: clavister
+  template:
+    metadata:
+      labels:
+        app: clavister
+      annotations:
+        k8s.v1.cni.cncf.io/networks: {{ join "," .Values.networks }}
+    spec:
+      terminationGracePeriodSeconds: 30
+      nodeSelector:
+{{- range $key, $value := .Values.nodeSelector }}
+        {{ $key }}: {{ $value }}
+{{- end }}
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 50
+            podAffinityTerm:
+              labelSelector:
+                matchLabels:
+                  app: clavister
+              topologyKey: kubernetes.io/hostname
+      containers:
+      - name: netshield
+        image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        securityContext:
+          privileged: true
+          capabilities:
+            add:
+            - NET_ADMIN
+            - SYS_ADMIN
+        env:
+        - name: POD_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.name
+        - name: POD_NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
+        - name: NETS
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.annotations['k8s.v1.cni.cncf.io/networks']
+        - name: CPU_REQ
+          valueFrom:
+            resourceFieldRef:
+              containerName: netshield
+              resource: requests.cpu
+              divisor: 1m
+        - name: CPU_LIMIT
+          valueFrom:
+            resourceFieldRef:
+              containerName: netshield
+              resource: limits.cpu
+              divisor: 1m
+        - name: HUGEPAGES_1G
+          valueFrom:
+            resourceFieldRef:
+              containerName: netshield
+              resource: limits.hugepages-1Gi
+              divisor: 1Mi
+        - name: DP_MEMORY_MB
+          value: "1024"
+        resources:
+{{ toYaml .Values.resources | indent 10 }}
+        volumeMounts:
+        - name: hugepages
+          mountPath: /hugepages
+        - name: storage
+          mountPath: /mnt/storage
+          subPathExpr: $(POD_NAMESPACE)/$(POD_NAME)
+      volumes:
+      - name: hugepages
+        emptyDir:
+          medium: HugePages
+
+  volumeClaimTemplates:
+  - metadata:
+      name: storage
+    spec:
+      accessModes: [ "ReadWriteOnce" ]
+      storageClassName: {{ .Values.volume.storageClass }}
+      resources:
+        requests:
+          storage: {{ .Values.volume.size }}
